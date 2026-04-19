@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  MANAGER
+  STAFF
+  DRIVER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ARRIVED
+  STARTED
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum DriverStatus {
+  ASSIGNED
+  ON_THE_WAY
+  PICKED_UP
+  ARRIVED
+  COMPLETED
+}
+
+model Company {
+  id             String         @id @default(cuid())
+  name           String
+  slug           String         @unique
+  logoUrl        String?
+  email          String
+  phone          String
+  address        String?
+  activityTypes  String[]
+  businessInfo   Json?
+  users          User[]
+  teamMembers    TeamMember[]
+  drivers        Driver[]
+  vehicles       Vehicle[]
+  bookings       Booking[]
+  activities     Activity[]
+  tasks          Task[]
+  reminders      Reminder[]
+  assignments    Assignment[]
+  reviews        Review[]
+  notifications  Notification[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model User {
+  id             String         @id @default(cuid())
+  companyId      String?
+  company        Company?       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email          String         @unique
+  passwordHash   String
+  name           String
+  phone          String?
+  role           Role
+  isActive       Boolean        @default(true)
+  teamMember     TeamMember?
+  driver         Driver?
+  createdTasks   Task[]         @relation("TaskCreator")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([companyId, role])
+}
+
+model TeamMember {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId         String         @unique
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String?
+  skills         String[]
+  assignments    Assignment[]
+  tasks          Task[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([companyId])
+}
+
+model Driver {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId         String         @unique
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  licenseNumber  String?
+  status         DriverStatus   @default(ASSIGNED)
+  vehicleId      String?
+  vehicle        Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  bookings       Booking[]
+  assignments    Assignment[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([companyId, status])
+}
+
+model Vehicle {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name           String
+  plateNumber    String
+  seats          Int
+  isActive       Boolean        @default(true)
+  drivers        Driver[]
+  bookings       Booking[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([companyId, plateNumber])
+}
+
+model Booking {
+  id                 String          @id @default(cuid())
+  companyId          String
+  company            Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customerName       String
+  customerPhone      String
+  customerEmail      String?
+  source             String?
+  activityType       String
+  guestCount         Int
+  scheduledDate      DateTime
+  pickupTime         DateTime?
+  pickupLocation     String?
+  dropoffLocation    String?
+  status             BookingStatus   @default(PENDING)
+  notes              String?
+  driverId           String?
+  driver             Driver?         @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  vehicleId          String?
+  vehicle            Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  activities         Activity[]
+  assignments        Assignment[]
+  review             Review?
+  notifications      Notification[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([companyId, scheduledDate, status])
+}
+
+model Activity {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bookingId      String
+  booking        Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  title          String
+  startsAt       DateTime
+  endsAt         DateTime?
+  location       String?
+  notes          String?
+  assignments    Assignment[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([companyId, startsAt])
+}
+
+model Task {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  status         TaskStatus     @default(PENDING)
+  priority       String?
+  dueAt          DateTime?
+  teamMemberId   String?
+  teamMember     TeamMember?    @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdBy      User?          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reminders      Reminder[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([companyId, status, dueAt])
+}
+
+model Reminder {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  taskId         String?
+  task           Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title          String
+  remindAt       DateTime
+  channel        String?
+  isSent         Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+
+  @@index([companyId, remindAt])
+}
+
+model Assignment {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bookingId      String?
+  booking        Booking?       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  activityId     String?
+  activity       Activity?      @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  teamMemberId   String?
+  teamMember     TeamMember?    @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  driverId       String?
+  driver         Driver?        @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  assignedAt     DateTime       @default(now())
+  notes          String?
+
+  @@index([companyId, bookingId, activityId])
+}
+
+model Review {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bookingId      String         @unique
+  booking        Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  rating         Int?
+  comment        String?
+  channel        String?
+  sentiment      String?
+  requestedAt    DateTime?
+  respondedAt    DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([companyId, rating])
+}
+
+model Notification {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bookingId      String?
+  booking        Booking?       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  title          String
+  message        String
+  type           String
+  isRead         Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+
+  @@index([companyId, createdAt])
+}
