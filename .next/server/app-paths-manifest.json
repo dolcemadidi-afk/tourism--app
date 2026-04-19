@@ -1,8 +1,0 @@
-{
-  "/page": "app/page.js",
-  "/workspace/page": "app/workspace/page.js",
-  "/workspace/company/page": "app/workspace/company/page.js",
-  "/workspace/reviews/page": "app/workspace/reviews/page.js",
-  "/workspace/drivers/page": "app/workspace/drivers/page.js",
-  "/workspace/bookings/page": "app/workspace/bookings/page.js"
-}
